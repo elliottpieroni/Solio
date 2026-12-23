@@ -123,7 +123,8 @@ const areaR=()=>Math.max(dist,walkMin*WALK,500)+300;
 const needArea=()=>{const [x,y]=PLACES[from].slice(1);return ensureArea(x,y,areaR());};
 // un lieu est prêt quand sa tuile et ses voisines sont chargées : on calcule alors son ensoleillement
 function prepPlaces(){let n=0;
-  for(const p of P){if(p.day)continue;const i=Math.floor((p.x-ZONE.x0)/TS),j=Math.floor((ZONE.y1-p.y)/TS);
+  // catégorie vide dans places.json = lieu retiré ; sa ligne reste, car photos, vignettes et choix enregistrés suivent le numéro de ligne
+  for(const p of P){if(p.day||!p.k)continue;const i=Math.floor((p.x-ZONE.x0)/TS),j=Math.floor((ZONE.y1-p.y)/TS);
     if(i<0||j<0||i>=ZONE.nx||j>=ZONE.ny||!TA[j*ZONE.nx+i])continue;
     let ok=true;for(let a=-1;a<=1&&ok;a++)for(let b=-1;b<=1;b++){const I=i+a,J=j+b;if(I<0||J<0||I>=ZONE.nx||J>=ZONE.ny)continue;if(ZSET.has(I+'_'+J)&&!TA[J*ZONE.nx+I]){ok=false;break;}}
     if(!ok||hS(p.x,p.y)===-1e9)continue;
@@ -926,7 +927,7 @@ $('galx').onclick=closeGal;
 addEventListener('keydown',e=>{if(e.key==='Escape'&&galP)closeGal();});
 
 // ---- photos Google Places (clé dans config.js)
-const APPV='v101',DG={};function diag(k,v){DG[k]=v;const e=document.querySelector('.ver');if(e)e.textContent=APPV+(DG.sv?' · '+DG.sv:'')+(DG.gp?' · '+DG.gp:'');}
+const APPV='v102',DG={};function diag(k,v){DG[k]=v;const e=document.querySelector('.ver');if(e)e.textContent=APPV+(DG.sv?' · '+DG.sv:'')+(DG.gp?' · '+DG.gp:'');}
 const GKEY=(window.GOOGLE_KEY||'').trim();let GP={},gpOff=!GKEY;const gpP=new Map(),GP_TTL=7*864e5,GP_MSG='Photos Google indisponibles pour le moment';
 // plafond d'appels Google (Places + Street View) par session : au-delà, l'app garde ses images locales
 const CALLS={n:0,max:250},callOk=()=>CALLS.n<CALLS.max&&++CALLS.n>0;
