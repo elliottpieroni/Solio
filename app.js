@@ -894,7 +894,7 @@ async function gpPhotos(p){if(!GKEY)return [];
   const g=GP[p.i];if(g&&g.l)return g.l.map(x=>({u:gpMedia(x.n,900),a:x.a}));
   if(gpOff&&!GPERR)GPERR=GP_MSG;return [];}
 async function openGal(p){try{return await openGal0(p);}catch(e){toast('Galerie : '+(e&&e.message||e));}}
-async function openGal0(p){galP=p;const g=$('gal'),sl=$('galsl');g.hidden=false;modalOpen(g,'galx');sl.replaceChildren();sl.scrollLeft=0;
+async function openGal0(p){galP=p;const g=$('gal'),sl=$('galsl');g.hidden=false;modalOpen(g,'galx');sl.replaceChildren();$('galbl').replaceChildren();sl.scrollLeft=0;
   {const gn=$('galn'),w=p.n.split(' ');gn.textContent='';if(w.length<2)gn.textContent=p.n;else{let bi=1,bd=1e9;for(let i=1;i<w.length;i++){const d=Math.abs(w.slice(0,i).join(' ').length-w.slice(i).join(' ').length);if(d<bd){bd=d;bi=i;}}gn.append(w.slice(0,bi).join(' '),document.createElement('br'),w.slice(bi).join(' '));}}const st=stateAt(p,selMin),[,txt]=pill(p,st);
   let wm=0;try{const [,fx,fy]=PLACES[from];wm=Math.max(1,Math.round(Math.hypot(p.sx-fx,p.sy-fy)*1.25/WALK));}catch(e){}
   $('galk').textContent=(KIND[p.k]||p.k)+(wm?' · '+wm+' min à pied':'');
@@ -908,20 +908,25 @@ async function openGal0(p){galP=p;const g=$('gal'),sl=$('galsl');g.hidden=false;
   const pk=u=>{const m=/places\/[^/]+\/photos\/[^/?]+/.exec(String(u));return m?m[0]:String(u).replace(/(\/media)\?.*$/,'$1');},add=l=>{for(const x of l)if(!slides.some(s=>pk(s.u)===pk(x.u)))slides.push(x);};
   if(GP[p.i]&&GP[p.i].u)add([{u:GP[p.i].u,a:GP[p.i].a}]);
   const draw=()=>{const list=slides.length?slides.filter(s=>!s.sv).concat(slides.filter(s=>s.sv)):[{u:PHOTOS[p.i]||visOf(p),a:'',fb:1}];
-    sl.replaceChildren();list.forEach((s,i)=>{const f=document.createElement('figure');f.className='ld';const im=new Image();im.alt=p.n;
+    // v101 : fond flou des infos = copie floutée de chaque photo (pas de « backdrop-filter », source de rectangles noirs sous iOS, voir v87)
+    const bl=$('galbl');bl.replaceChildren();
+    sl.replaceChildren();list.forEach((s,i)=>{const f=document.createElement('figure');f.className='ld';const im=new Image();im.alt=p.n;const bf=document.createElement('div');bl.appendChild(bf);
       // v87 : toutes les photos sont demandées tout de suite ; la photo n'est montrée qu'une fois chargée (plus de rectangle noir en attendant)
-      im.onload=()=>{f.classList.remove('ld');};im.onerror=()=>{f.remove();upd();};im.src=s.u;f.appendChild(im);f.dataset.a=s.sv?'Street View · Google':s.fb?'':('Photo © '+(s.a||'contributeur')+' · Google');sl.appendChild(f);});upd();};
-  const upd=()=>{const fs=[...sl.children],w=sl.clientWidth||1,i=Math.min(fs.length-1,Math.round(sl.scrollLeft/w));
+      im.onload=()=>{f.classList.remove('ld');const c=new Image();c.alt='';c.src=s.u;bf.replaceChildren(c);};im.onerror=()=>{f.remove();bf.remove();upd();};im.src=s.u;f.appendChild(im);f.dataset.a=s.sv?'Street View · Google':s.fb?'':('Photo © '+(s.a||'contributeur')+' · Google');sl.appendChild(f);});upd();};
+  const upd=()=>{galSync();const fs=[...sl.children],w=sl.clientWidth||1,i=Math.min(fs.length-1,Math.round(sl.scrollLeft/w));
     $('galcount').textContent=fs.length>1?(i+1)+' / '+fs.length:'';{const d=$('galdots');if(d.children.length!==fs.length){d.replaceChildren();fs.forEach(()=>d.appendChild(document.createElement('i')));}[...d.children].forEach((e,n)=>e.classList.toggle('on',n===i));}$('galprev').classList.toggle('off',fs.length<2||i<=0);$('galnext').classList.toggle('off',fs.length<2||i>=fs.length-1);$('galcr').textContent=(fs[i]&&fs[i].dataset.a)||'';};
   sl.onscroll=upd;draw();$('galprev').onclick=()=>sl.scrollBy({left:-sl.clientWidth,behavior:'smooth'});$('galnext').onclick=()=>sl.scrollBy({left:sl.clientWidth,behavior:'smooth'});
   if(GKEY&&!svOk(p))svFetch(p).then(()=>{if(galP===p&&svOk(p)&&SV[p.i].u){add([]);slides.unshift({u:SV[p.i].u,a:'',sv:1});draw();}});
   GPERR='';const more=await gpPhotos(p);if(galP!==p)return;if(more.length){add(more);draw();}else{const g=[...sl.children].some(f=>/googleapis/.test(f.querySelector('img')&&f.querySelector('img').src||''));if(!g)$('galcr').textContent=GPERR||'Pas de photo Google pour ce lieu';}}
+// la copie floutée suit le défilement des photos
+function galSync(){const sl=$('galsl'),b=$('galbl');b.style.setProperty('--gh',sl.clientHeight+'px');b.style.transform='translateX('+-sl.scrollLeft+'px)';}
+addEventListener('resize',()=>{if(galP)galSync();});
 function closeGal(){modalClose($('gal'));$('gal').hidden=true;galP=null;}
 $('galx').onclick=closeGal;
 addEventListener('keydown',e=>{if(e.key==='Escape'&&galP)closeGal();});
 
 // ---- photos Google Places (clé dans config.js)
-const APPV='v100',DG={};function diag(k,v){DG[k]=v;const e=document.querySelector('.ver');if(e)e.textContent=APPV+(DG.sv?' · '+DG.sv:'')+(DG.gp?' · '+DG.gp:'');}
+const APPV='v101',DG={};function diag(k,v){DG[k]=v;const e=document.querySelector('.ver');if(e)e.textContent=APPV+(DG.sv?' · '+DG.sv:'')+(DG.gp?' · '+DG.gp:'');}
 const GKEY=(window.GOOGLE_KEY||'').trim();let GP={},gpOff=!GKEY;const gpP=new Map(),GP_TTL=7*864e5,GP_MSG='Photos Google indisponibles pour le moment';
 // plafond d'appels Google (Places + Street View) par session : au-delà, l'app garde ses images locales
 const CALLS={n:0,max:250},callOk=()=>CALLS.n<CALLS.max&&++CALLS.n>0;

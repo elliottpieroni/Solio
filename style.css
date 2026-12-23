@@ -790,3 +790,11 @@ button,a,.gal,.galarr{touch-action:manipulation}
 
 /* v100 : l'heure remonte, le soleil a sa place au sommet de l'arc */
 #dial{height:118px;margin-top:0}
+
+/* v101 : page d'un lieu — fond flou derrière les infos (copie floutée des photos, sans backdrop-filter) */
+.galinfo::before{display:none}
+.galblur{position:absolute;z-index:-1;left:0;right:0;bottom:0;top:var(--chipmid,44px);border-radius:28px 28px 0 0;overflow:hidden;pointer-events:none!important}
+.galblur::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(20,14,4,.62),rgba(20,14,4,.4))}
+#galbl{position:absolute;inset:0;display:flex;will-change:transform}
+#galbl>div{position:relative;flex:0 0 100%;overflow:hidden}
+#galbl img{position:absolute;left:0;bottom:0;width:100%;height:var(--gh,100%);object-fit:cover;display:block;filter:blur(8px);transform:scale(1.05);transform-origin:50% 100%}
