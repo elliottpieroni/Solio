@@ -370,6 +370,8 @@ mc.addEventListener('wheel',e=>{e.preventDefault();flightId++;scale=clamp(scale*
 const CARDS=new Map();
 function splitName(el,n){el.textContent='';const w=n.split(' ');if(w.length<2){el.textContent=n;return;}let bi=1,bd=1e9;for(let i=1;i<w.length;i++){const d=Math.abs(w.slice(0,i).join(' ').length-w.slice(i).join(' ').length);if(d<bd){bd=d;bi=i;}}el.append(w.slice(0,bi).join(' '),document.createElement('br'),w.slice(bi).join(' '));}
 function sunParts(txt,sm,b){const m=/^(.*?)(\d{1,2})\s?h\s?(\d{2})$/.exec(txt);b.textContent='';if(m){sm.textContent=m[1].trim();b.className='';if(LANG==='en')b.textContent=m[2]+':'+m[3];else b.append(m[2]+' h',document.createElement('br'),m[3]);}else{sm.textContent='';b.className='sm';b.textContent=txt;}}
+// v100 : toucher un lieu le sélectionne (contour jaune) ; toucher le lieu déjà sélectionné ouvre sa page
+function tapCard(p){if(p===sel)openGal(p);else select(p);}
 function makeCard(p){
   const el=document.createElement('article');el.className='card';el.dataset.i=p.i;
   const th=document.createElement('button');th.className='th';th.setAttribute('aria-label','Agrandir la vue aérienne de '+p.n);
@@ -377,12 +379,12 @@ function makeCard(p){
   img.onerror=()=>{if(pic&&th.classList.contains('has-photo')){th.classList.remove('has-photo');img.src=aer;}};th.appendChild(img);
   const m=document.createElement('span');m.className='mk sh';const span=80/1.8;
   m.style.left=(50+(p.sx-p.x)/span*100)+'%';m.style.top=(50-(p.sy-p.y)/span*100)+'%';th.appendChild(m);
-  th.onclick=e=>{e.stopPropagation();openGal(p);};
+  th.onclick=e=>{e.stopPropagation();tapCard(p);};
   const ct=document.createElement('div');ct.className='ct';
   ct.innerHTML='<span class="ck"></span><div class="cn"></div><div class="cbot"><div class="csun"><small></small><b></b></div><a class="go" target="_blank" rel="noopener">Y aller</a></div>';
   splitName(ct.querySelector('.cn'),p.n);ct.querySelector('.go').href=nav(p);
   el.append(th,ct);el._mk=m;el._sl=ct.querySelector('.csun small');el._sb=ct.querySelector('.csun b');el._ck=ct.querySelector('.ck');
-  el.addEventListener('click',e=>{if(e.target.closest('a'))return;openGal(p);});
+  el.addEventListener('click',e=>{if(e.target.closest('a'))return;tapCard(p);});
   CARDS.set(p.i,el);return el;
 }
 function paintCard(el,p,d,st){
@@ -450,36 +452,40 @@ function pick(p){if(curH&&curH<84)setH(NAT,true);select(p);}
 function setOpen(v){setH(v?Math.min(maxH(),NAT+200):NAT,true);}
 function zoomBy(f){flightId++;scale=clamp(scale*f,.18,10);drawMap();requestShadow(false);}
 // ---- cadran solaire
-const dial=$('dial');
+// v100 : l'heure remonte pour laisser la place au soleil, plus gros, au sommet de l'arc.
+// DPAD : marge de chaque côté, pour que le soleil ne soit pas coupé à 7 h et à 23 h
+const dial=$('dial'),DPAD=18;
 function drawDial(){
   const W=dial.clientWidth,H=dial.clientHeight;if(!W)return;
   const dpr=devicePixelRatio||1;if(dial.width!==Math.round(W*dpr)||dial.height!==Math.round(H*dpr)){dial.width=Math.round(W*dpr);dial.height=Math.round(H*dpr);}
   const g=dial.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
-  const pad=6,y0=H-30,X=m=>pad+(m-M0)/(M1-M0)*(W-2*pad),top=8,aH=y0-8-top,Y=el=>y0-9-(Math.max(0,el)/maxEl)*aH;
+  // BH : épaisseur de la barre, SR : rayon du soleil, y0 : haut de la barre, aB et top : bas et sommet de l'arc
+  const pad=DPAD,X=m=>pad+(m-M0)/(M1-M0)*(W-2*pad);
+  const BH=10,SR=12,y0=H-36,top=28,aB=y0-13,Y=el=>aB-(Math.max(0,el)/maxEl)*(aB-top);
   // arc du soleil
   g.lineCap='round';g.lineJoin='round';
-  g.strokeStyle='#fff';g.globalAlpha=.16;g.lineWidth=1.6;g.beginPath();
+  g.strokeStyle='#fff';g.globalAlpha=.3;g.lineWidth=2;g.beginPath();
   ARC.forEach((el,i)=>{const x=X(M0+i*STEP),y=Y(el);i?g.lineTo(x,y):g.moveTo(x,y);});g.stroke();g.globalAlpha=1;
-  g.strokeStyle=TK.sun;g.globalAlpha=.55;g.lineWidth=2.6;g.beginPath();let started=false;
-  ARC.forEach((el,i)=>{const m=M0+i*STEP;if(m>selMin||el<=.5*D2R)return;const x=X(m),y=Y(el);started?g.lineTo(x,y):g.moveTo(x,y);started=true;});g.stroke();g.globalAlpha=1;
-  // frise : soleil de la terrasse choisie (sinon durée du jour)
-  const bx=X(M0),bw=X(M1)-bx;g.save();g.beginPath();g.roundRect(bx,y0,bw,8,4);g.clip();
-  g.fillStyle='rgba(255,255,255,.22)';g.fillRect(bx,y0,bw,8);
-  if(sel&&sel.day){g.fillStyle=TK.sun;for(let k=0;k<NM;k++){if(sel.day[k]===2)g.fillRect(X(M0+k*STEP),y0,(W-2*pad)/NM+.7,8);}}
-  else if(sunrise!=null){g.fillStyle=TK.sun;g.globalAlpha=.7;g.fillRect(X(Math.max(M0,sunrise)),y0,X(Math.min(M1,sunset))-X(Math.max(M0,sunrise)),8);g.globalAlpha=1;}
+  g.strokeStyle=TK.sun;g.lineWidth=3;g.beginPath();let started=false;
+  ARC.forEach((el,i)=>{const m=M0+i*STEP;if(m>selMin||el<=.5*D2R)return;const x=X(m),y=Y(el);started?g.lineTo(x,y):g.moveTo(x,y);started=true;});g.stroke();
+  // barre : soleil de la terrasse choisie (sinon durée du jour)
+  const bx=X(M0)-DPAD+4,bw=X(M1)+DPAD-4-bx;g.save();g.beginPath();g.roundRect(bx,y0,bw,BH,BH/2);g.clip();
+  g.fillStyle='rgba(255,255,255,.2)';g.fillRect(bx,y0,bw,BH);g.fillStyle=TK.sun;
+  if(sel&&sel.day){for(let k=0;k<NM;k++){if(sel.day[k]===2)g.fillRect(X(M0+k*STEP),y0,(W-2*pad)/NM+.7,BH);}}
+  else if(sunrise!=null){g.globalAlpha=.7;g.fillRect(X(Math.max(M0,sunrise)),y0,X(Math.min(M1,sunset))-X(Math.max(M0,sunrise)),BH);g.globalAlpha=1;}
   g.restore();
   // repères d'heures
-  g.fillStyle='rgba(255,255,255,.72)';g.font='500 12px "DM Sans",sans-serif';g.textAlign='center';g.textBaseline='alphabetic';
-  for(const h of [8,12,16,20]){g.fillText(LANG==='en'?h+':00':h+' h',X(h*60),H-3);}
+  g.fillStyle='rgba(255,255,255,.8)';g.font='500 13px "DM Sans",sans-serif';g.textAlign='center';g.textBaseline='alphabetic';
+  for(const h of [8,12,16,20]){g.fillText(LANG==='en'?h+':00':h+' h',X(h*60),H-7);}
   // curseur + soleil
-  const e=elAt(selMin),up=e>.5*D2R,tx=X(selMin),ty=up?Y(e):y0-9;
-  g.strokeStyle='#fff';g.globalAlpha=.3;g.lineWidth=1.5;g.beginPath();g.moveTo(tx,ty);g.lineTo(tx,y0+12);g.stroke();g.globalAlpha=1;
-  if(up){const gr=g.createRadialGradient(tx,ty,0,tx,ty,26);gr.addColorStop(0,'rgba(255,176,0,.32)');gr.addColorStop(1,'rgba(255,176,0,0)');g.fillStyle=gr;g.beginPath();g.arc(tx,ty,26,0,Math.PI*2);g.fill();}
-  g.globalAlpha=.78;g.fillStyle=up?TK.sun:'rgba(255,255,255,.6)';g.strokeStyle='rgba(24,17,10,.5)';g.lineWidth=2.5;g.beginPath();g.arc(tx,ty,8,0,Math.PI*2);g.fill();g.stroke();g.globalAlpha=1;
+  const e=elAt(selMin),up=e>.5*D2R,tx=X(selMin),ty=up?Y(e):aB;
+  g.strokeStyle='#fff';g.globalAlpha=.75;g.lineWidth=2;g.beginPath();g.moveTo(tx,ty);g.lineTo(tx,y0+BH+3);g.stroke();g.globalAlpha=1;
+  if(up){const R2=SR+15,gr=g.createRadialGradient(tx,ty,SR*.6,tx,ty,R2);gr.addColorStop(0,'rgba(255,176,0,.5)');gr.addColorStop(1,'rgba(255,176,0,0)');g.fillStyle=gr;g.beginPath();g.arc(tx,ty,R2,0,Math.PI*2);g.fill();}
+  g.fillStyle=up?TK.sun:'#b9b2a8';g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.arc(tx,ty,SR,0,Math.PI*2);g.fill();g.stroke();
   tutoPlace(tx,ty);
   dial.setAttribute('aria-valuenow',selMin);dial.setAttribute('aria-valuetext',hm(selMin));
 }
-function dialX(cx){const r=dial.getBoundingClientRect(),pad=6;
+function dialX(cx){const r=dial.getBoundingClientRect(),pad=DPAD;
   selMin=clamp(Math.round((M0+(cx-r.left-pad)/(r.width-2*pad)*(M1-M0))/5)*5,M0,M1);schedule(true);}
 dial.addEventListener('pointerdown',e=>{tutoDone();stopPlay(true);dial.setPointerCapture(e.pointerId);scrubbing=true;dialX(e.clientX);});
 dial.addEventListener('pointermove',e=>{if(scrubbing&&dial.hasPointerCapture(e.pointerId))dialX(e.clientX);});
@@ -499,7 +505,7 @@ function tutoPlace(x,y){const b=$('tuto');if(b.hidden)return;
   if(tutoAnim){tutoAnim.cancel();tutoAnim=null;}
   if(reduced||!f.animate)return;
   // le doigt suit la courbe du soleil : un peu à droite, un peu à gauche, puis retour
-  const pad=6,H=dial.clientHeight,aY=px=>{const m=M0+(px-pad)/(W-2*pad)*(M1-M0);return H-39-(Math.max(0,elAt(m))/maxEl)*(H-46);},
+  const pad=DPAD,H=dial.clientHeight,aY=px=>{const m=M0+(px-pad)/(W-2*pad)*(M1-M0);return H-49-(Math.max(0,elAt(m))/maxEl)*(H-77);},
     R=Math.min(70,W*.2),N=24,fr=[];
   for(let i=0;i<=N;i++){const px=clamp(x+Math.sin(i/N*Math.PI*2)*R,pad,W-pad);fr.push({transform:'translate('+(px-x).toFixed(1)+'px,'+(aY(px)-y).toFixed(1)+'px)'});}
   tutoAnim=f.animate(fr,{duration:3600,iterations:Infinity,easing:'linear'});}
@@ -915,7 +921,7 @@ $('galx').onclick=closeGal;
 addEventListener('keydown',e=>{if(e.key==='Escape'&&galP)closeGal();});
 
 // ---- photos Google Places (clé dans config.js)
-const APPV='v99',DG={};function diag(k,v){DG[k]=v;const e=document.querySelector('.ver');if(e)e.textContent=APPV+(DG.sv?' · '+DG.sv:'')+(DG.gp?' · '+DG.gp:'');}
+const APPV='v100',DG={};function diag(k,v){DG[k]=v;const e=document.querySelector('.ver');if(e)e.textContent=APPV+(DG.sv?' · '+DG.sv:'')+(DG.gp?' · '+DG.gp:'');}
 const GKEY=(window.GOOGLE_KEY||'').trim();let GP={},gpOff=!GKEY;const gpP=new Map(),GP_TTL=7*864e5,GP_MSG='Photos Google indisponibles pour le moment';
 // plafond d'appels Google (Places + Street View) par session : au-delà, l'app garde ses images locales
 const CALLS={n:0,max:250},callOk=()=>CALLS.n<CALLS.max&&++CALLS.n>0;

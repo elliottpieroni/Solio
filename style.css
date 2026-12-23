@@ -787,3 +787,6 @@ button,a,.gal,.galarr{touch-action:manipulation}
 .tuto .tail{position:absolute;bottom:-7px;width:16px;height:16px;margin-left:-8px;border-radius:0 0 4px 0;background:inherit;transform:rotate(45deg)}
 .tutof{position:absolute;z-index:4;width:0;height:0;pointer-events:none}
 .tutof svg{position:absolute;left:-13px;top:-2px;width:27px;height:34px;overflow:visible;fill:#fff;stroke:#2a1700;stroke-width:2;stroke-linejoin:round;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45))}
+
+/* v100 : l'heure remonte, le soleil a sa place au sommet de l'arc */
+#dial{height:118px;margin-top:0}
