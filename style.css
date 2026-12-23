@@ -791,10 +791,9 @@ button,a,.gal,.galarr{touch-action:manipulation}
 /* v100 : l'heure remonte, le soleil a sa place au sommet de l'arc */
 #dial{height:118px;margin-top:0}
 
-/* v101 : page d'un lieu — fond flou derrière les infos (copie floutée des photos, sans backdrop-filter) */
+/* v101 : page d'un lieu — fond flou derrière les infos (copie floutée des photos, sans backdrop-filter)
+   v104 : la copie (.gb) est dans la figure de sa photo et défile avec elle ; seul le voile (.galtint) reste fixe */
 .galinfo::before{display:none}
-.galblur{position:absolute;z-index:-1;left:0;right:0;bottom:0;top:var(--chipmid,44px);border-radius:28px 28px 0 0;overflow:hidden;pointer-events:none!important}
-.galblur::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(20,14,4,.62),rgba(20,14,4,.4))}
-#galbl{position:absolute;inset:0;display:flex;will-change:transform}
-#galbl>div{position:relative;flex:0 0 100%;overflow:hidden}
-#galbl img{position:absolute;left:0;bottom:0;width:100%;height:var(--gh,100%);object-fit:cover;display:block;filter:blur(4.5px);transform:scale(1.03);transform-origin:50% 100%}
+.galtint{position:absolute;z-index:-1;left:0;right:0;bottom:0;top:var(--chipmid,44px);border-radius:28px 28px 0 0;background:linear-gradient(to top,rgba(20,14,4,.1),rgba(20,14,4,.25));pointer-events:none!important}
+.galsl .gb{position:absolute;left:0;right:0;bottom:0;height:var(--ib,0);border-radius:28px 28px 0 0;overflow:hidden}
+.galsl figure .gb img{top:auto;bottom:0;height:var(--gh,100%);max-height:none;filter:blur(3px);transform:scale(1.02);transform-origin:50% 100%}
