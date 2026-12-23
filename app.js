@@ -476,16 +476,41 @@ function drawDial(){
   g.strokeStyle='#fff';g.globalAlpha=.3;g.lineWidth=1.5;g.beginPath();g.moveTo(tx,ty);g.lineTo(tx,y0+12);g.stroke();g.globalAlpha=1;
   if(up){const gr=g.createRadialGradient(tx,ty,0,tx,ty,26);gr.addColorStop(0,'rgba(255,176,0,.32)');gr.addColorStop(1,'rgba(255,176,0,0)');g.fillStyle=gr;g.beginPath();g.arc(tx,ty,26,0,Math.PI*2);g.fill();}
   g.globalAlpha=.78;g.fillStyle=up?TK.sun:'rgba(255,255,255,.6)';g.strokeStyle='rgba(24,17,10,.5)';g.lineWidth=2.5;g.beginPath();g.arc(tx,ty,8,0,Math.PI*2);g.fill();g.stroke();g.globalAlpha=1;
+  tutoPlace(tx,ty);
   dial.setAttribute('aria-valuenow',selMin);dial.setAttribute('aria-valuetext',hm(selMin));
 }
 function dialX(cx){const r=dial.getBoundingClientRect(),pad=6;
   selMin=clamp(Math.round((M0+(cx-r.left-pad)/(r.width-2*pad)*(M1-M0))/5)*5,M0,M1);schedule(true);}
-dial.addEventListener('pointerdown',e=>{stopPlay(true);dial.setPointerCapture(e.pointerId);scrubbing=true;dialX(e.clientX);});
+dial.addEventListener('pointerdown',e=>{tutoDone();stopPlay(true);dial.setPointerCapture(e.pointerId);scrubbing=true;dialX(e.clientX);});
 dial.addEventListener('pointermove',e=>{if(scrubbing&&dial.hasPointerCapture(e.pointerId))dialX(e.clientX);});
 function dialEnd(e){if(!scrubbing||playing)return;scrubbing=false;requestShadow(false);render(true,false);selFirstMap();}
 dial.addEventListener('pointerup',dialEnd);dial.addEventListener('pointercancel',dialEnd);
 dial.addEventListener('keydown',e=>{const d={ArrowLeft:-10,ArrowDown:-10,ArrowRight:10,ArrowUp:10,PageDown:-60,PageUp:60}[e.key];
-  if(d){e.preventDefault();stopPlay(true);selMin=clamp(selMin+d,M0,M1);schedule(true);clearTimeout(keySelT);keySelT=setTimeout(selFirstMap,350);}});
+  if(d){e.preventDefault();tutoDone();stopPlay(true);selMin=clamp(selMin+d,M0,M1);schedule(true);clearTimeout(keySelT);keySelT=setTimeout(selFirstMap,350);}});
+
+// ---- v99 : tutoriel du premier lancement — une bulle au-dessus du soleil et un doigt qui glisse le long de l'arc.
+// Affiché une seule fois par appareil : dès que l'utilisateur a fait glisser le soleil ou touché « Compris », on ne le revoit plus.
+let tutoSeen=(()=>{try{return localStorage.getItem('solio-tuto-soleil')==='1';}catch(e){return false;}})(),tutoT=0,tutoAnim=null,tutoKey='';
+function tutoPlace(x,y){const b=$('tuto');if(b.hidden)return;
+  const W=dial.clientWidth,key=[Math.round(x),Math.round(y),W].join();if(key===tutoKey)return;tutoKey=key;
+  const f=$('tutoF'),ox=dial.offsetLeft,oy=dial.offsetTop,bw=b.offsetWidth,left=clamp(x-bw/2,0,Math.max(0,W-bw));
+  b.style.left=(ox+left)+'px';b.style.top=(oy+y-24-b.offsetHeight)+'px';$('tutoTail').style.left=clamp(x-left,24,bw-24)+'px';
+  f.style.left=(ox+x)+'px';f.style.top=(oy+y)+'px';
+  if(tutoAnim){tutoAnim.cancel();tutoAnim=null;}
+  if(reduced||!f.animate)return;
+  // le doigt suit la courbe du soleil : un peu à droite, un peu à gauche, puis retour
+  const pad=6,H=dial.clientHeight,aY=px=>{const m=M0+(px-pad)/(W-2*pad)*(M1-M0);return H-39-(Math.max(0,elAt(m))/maxEl)*(H-46);},
+    R=Math.min(70,W*.2),N=24,fr=[];
+  for(let i=0;i<=N;i++){const px=clamp(x+Math.sin(i/N*Math.PI*2)*R,pad,W-pad);fr.push({transform:'translate('+(px-x).toFixed(1)+'px,'+(aY(px)-y).toFixed(1)+'px)'});}
+  tutoAnim=f.animate(fr,{duration:3600,iterations:Infinity,easing:'linear'});}
+function tutoHide(){clearTimeout(tutoT);if(tutoAnim){tutoAnim.cancel();tutoAnim=null;}$('tuto').hidden=true;$('tutoF').hidden=true;tutoKey='';}
+function tutoDone(){if($('tuto').hidden)return;tutoHide();tutoSeen=true;try{localStorage.setItem('solio-tuto-soleil','1');}catch(e){}}
+// on attend que les résultats soient affichés et qu'aucun message ni fenêtre ne couvre le cadran
+function tutoWait(){clearTimeout(tutoT);if(tutoSeen||!$('tuto').hidden)return;
+  tutoT=setTimeout(()=>{if(!G||playing||scrubbing||$('toast').classList.contains('on')||SCRS.some(s=>!$(s).hidden)||['walk','help','gal','lb'].some(s=>!$(s).hidden)){tutoWait();return;}
+    $('tuto').hidden=false;$('tutoF').hidden=false;drawDial();},700);}
+$('tutoOk').onclick=tutoDone;
+addEventListener('keydown',e=>{if(e.key==='Escape'&&['walk','help','gal','lb'].every(s=>$(s).hidden))tutoDone();});
 
 let playing=false,acc=0;
 const ICON_PLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13a1 1 0 0 0 1.500.9l10.500-6.500a1 1 0 0 0 0-1.700L9.500 4.600A1 1 0 0 0 8 5.500z"/></svg>';
@@ -573,6 +598,7 @@ function go(id){
   for(const s of SCRS){const e=$(s);
     if(s===id){e.hidden=false;requestAnimationFrame(()=>requestAnimationFrame(()=>e.classList.add('on')));}
     else if(e.classList.contains('on')||!e.hidden){e.classList.remove('on');setTimeout(()=>{if(!e.classList.contains('on'))e.hidden=true;},560);}}
+  if(id)tutoHide();else tutoWait();
 }
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 (function(){const C=['#ff4d6d','#fff','#2a1700','#3aa0e8','#7ad35f','#ff8a1f','#b06cff','#ffe45e'],box=$('conf');if(!box)return;
@@ -889,7 +915,7 @@ $('galx').onclick=closeGal;
 addEventListener('keydown',e=>{if(e.key==='Escape'&&galP)closeGal();});
 
 // ---- photos Google Places (clé dans config.js)
-const APPV='v98',DG={};function diag(k,v){DG[k]=v;const e=document.querySelector('.ver');if(e)e.textContent=APPV+(DG.sv?' · '+DG.sv:'')+(DG.gp?' · '+DG.gp:'');}
+const APPV='v99',DG={};function diag(k,v){DG[k]=v;const e=document.querySelector('.ver');if(e)e.textContent=APPV+(DG.sv?' · '+DG.sv:'')+(DG.gp?' · '+DG.gp:'');}
 const GKEY=(window.GOOGLE_KEY||'').trim();let GP={},gpOff=!GKEY;const gpP=new Map(),GP_TTL=7*864e5,GP_MSG='Photos Google indisponibles pour le moment';
 // plafond d'appels Google (Places + Street View) par session : au-delà, l'app garde ses images locales
 const CALLS={n:0,max:250},callOk=()=>CALLS.n<CALLS.max&&++CALLS.n>0;
@@ -949,6 +975,7 @@ if(LANG==='en'){(()=>{
   const EX={'Autour de':'Around','terrasses, au soleil seulement':'sunny terraces only','Tout':'All','Boire':'Drink','Manger':'Eat','Terrasses à l’ombre':'Shaded terraces','Maintenant':'Now','h':':',
    'Localisateur de terrasses ensoleillées autour de toi':'Find sunny terraces around you','Un coin de':'A touch of','soleil':'sunshine','pour…':'to…','C’est parti':'Let’s go','un verre':'a drink','Bars, cafés, pubs':'Bars, cafés, pubs','Miam':'Yum','dehors':'outside','Restaurants, glaciers, snacks':'Restaurants, ice cream, snacks',
    'Voir sur la carte':'View on map','Jusqu’où veux-tu marcher ?':'How far do you want to walk?','min à pied':'min walk','Combien de min de soleil restantes au minimum ?':'At least how many minutes of sun left?','min de soleil':'min of sun','Voir les terrasses ensoleillées':'See sunny terraces',
+   'Fais glisser le soleil':'Slide the sun','Avance ou recule l’heure pour voir quelles terrasses seront au soleil.':'Move forward or back in time to see which terraces will be in the sun.','Compris':'Got it',
    'Retour':'Back','Y aller':'Directions','Y aller ↗':'Directions ↗','Plan et ombres':'Map & shadows','Photo aérienne':'Aerial photo','Fermer':'Close',
    'Carte des ombres':'Shadow map','Retour aux meilleurs spots':'Back to top spots','Point de départ':'Starting point','Seulement les terrasses au soleil':'Only sunny terraces','Zoom avant':'Zoom in','Zoom arrière':'Zoom out','Afficher la liste':'Show list','Boire ou manger':'Drink or eat','Afficher aussi les terrasses à l’ombre':'Also show shaded terraces','Changer le rayon':'Change radius','Lire la journée':'Play the day','Heure':'Time','Changer : boire ou manger':'Switch: drink or eat','Autour de moi':'Around me','Minutes de marche maximum':'Maximum walking minutes','Minutes de soleil restantes minimum':'Minimum minutes of sun left','Photos du lieu':'Place photos','Tourne ton téléphone':'Rotate your phone','Solio se lit à la verticale.':'Solio is designed to be used upright.','Photo précédente':'Previous photo','Photo suivante':'Next photo','Vue agrandie':'Enlarged view',
    'Soleil jusqu’à':'Sun until','Ombre · soleil à':'Shade · sun at','Nuit':'Night','Ma position':'My location',

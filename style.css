@@ -775,3 +775,15 @@ button,a,.gal,.galarr{touch-action:manipulation}
 /* v98 : titres BOIRE / MANGER masqués le temps que leur police arrive (évite qu'ils changent de taille sous les yeux) */
 .ask2 .pick b{transition:opacity .2s}
 .ask2.fitting .pick b{opacity:0}
+
+/* v99 : bulle de tutoriel du premier lancement (faire glisser le soleil) */
+.time{position:relative;z-index:3} /* au-dessus du texte des cartes, que la bulle recouvre */
+.tuto{position:absolute;z-index:5;width:min(270px,calc(100% - 32px));padding:14px 16px 12px;border-radius:20px;background:#FFF4E4;color:#2a1700;box-shadow:0 14px 34px rgba(0,0,0,.45);animation:fade .3s both}
+.tuto b{display:block;font:700 17px/1.2 var(--body)}
+.tuto p{margin:4px 0 10px;font-size:14px;line-height:1.35}
+.tuto button{position:relative;display:block;margin-left:auto;height:36px;padding:0 16px;border:0;border-radius:999px;background:#FFB000;color:#3D2700;font:700 14px/1 var(--body)}
+.tuto button::after{content:"";position:absolute;inset:-4px 0}
+.tuto button:focus-visible{outline-color:#2a1700}
+.tuto .tail{position:absolute;bottom:-7px;width:16px;height:16px;margin-left:-8px;border-radius:0 0 4px 0;background:inherit;transform:rotate(45deg)}
+.tutof{position:absolute;z-index:4;width:0;height:0;pointer-events:none}
+.tutof svg{position:absolute;left:-13px;top:-2px;width:27px;height:34px;overflow:visible;fill:#fff;stroke:#2a1700;stroke-width:2;stroke-linejoin:round;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45))}
