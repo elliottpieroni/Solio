@@ -370,6 +370,8 @@ mc.addEventListener('wheel',e=>{e.preventDefault();flightId++;scale=clamp(scale*
 const CARDS=new Map();
 function splitName(el,n){el.textContent='';const w=n.split(' ');if(w.length<2){el.textContent=n;return;}let bi=1,bd=1e9;for(let i=1;i<w.length;i++){const d=Math.abs(w.slice(0,i).join(' ').length-w.slice(i).join(' ').length);if(d<bd){bd=d;bi=i;}}el.append(w.slice(0,bi).join(' '),document.createElement('br'),w.slice(bi).join(' '));}
 function sunParts(txt,sm,b){const m=/^(.*?)(\d{1,2})\s?h\s?(\d{2})$/.exec(txt);b.textContent='';if(m){sm.textContent=m[1].trim();b.className='';if(LANG==='en')b.textContent=m[2]+':'+m[3];else b.append(m[2]+' h',document.createElement('br'),m[3]);}else{sm.textContent='';b.className='sm';b.textContent=txt;}}
+// v100 : toucher un lieu le sélectionne (contour jaune) ; toucher le lieu déjà sélectionné ouvre sa page
+function tapCard(p){if(p===sel)openGal(p);else select(p);}
 function makeCard(p){
   const el=document.createElement('article');el.className='card';el.dataset.i=p.i;
   const th=document.createElement('button');th.className='th';th.setAttribute('aria-label','Agrandir la vue aérienne de '+p.n);
@@ -377,12 +379,12 @@ function makeCard(p){
   img.onerror=()=>{if(pic&&th.classList.contains('has-photo')){th.classList.remove('has-photo');img.src=aer;}};th.appendChild(img);
   const m=document.createElement('span');m.className='mk sh';const span=80/1.8;
   m.style.left=(50+(p.sx-p.x)/span*100)+'%';m.style.top=(50-(p.sy-p.y)/span*100)+'%';th.appendChild(m);
-  th.onclick=e=>{e.stopPropagation();openGal(p);};
+  th.onclick=e=>{e.stopPropagation();tapCard(p);};
   const ct=document.createElement('div');ct.className='ct';
   ct.innerHTML='<span class="ck"></span><div class="cn"></div><div class="cbot"><div class="csun"><small></small><b></b></div><a class="go" target="_blank" rel="noopener">Y aller</a></div>';
   splitName(ct.querySelector('.cn'),p.n);ct.querySelector('.go').href=nav(p);
   el.append(th,ct);el._mk=m;el._sl=ct.querySelector('.csun small');el._sb=ct.querySelector('.csun b');el._ck=ct.querySelector('.ck');
-  el.addEventListener('click',e=>{if(e.target.closest('a'))return;openGal(p);});
+  el.addEventListener('click',e=>{if(e.target.closest('a'))return;tapCard(p);});
   CARDS.set(p.i,el);return el;
 }
 function paintCard(el,p,d,st){
