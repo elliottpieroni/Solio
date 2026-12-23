@@ -165,14 +165,13 @@ function pill(p,st){const k=Math.max(0,Math.min(NM-1,Math.round((selMin-M0)/STEP
   if(st===0)return['sh','Nuit'];
   let j=k;while(j<NM&&p.day[j]!==2)j++;return['sh',j>=NM?'Ombre jusqu’au coucher':'Ombre · soleil à '+hm(M0+j*STEP)];}
 
-// courbe de hauteur du soleil pour la date choisie
-let ARC=[],maxEl=.01,sunrise=null,sunset=null;
-function computeArc(){ARC=[];maxEl=.01;
-  for(let m=M0;m<=M1;m+=STEP){const e=elAt(m);ARC.push(e);if(e>maxEl)maxEl=e;}
+// lever et coucher du soleil pour la date choisie
+let sunrise=null,sunset=null;
+function computeSun(){
   sunrise=sunset=null;for(let m=0;m<1440;m+=2){if(elAt(m)>.5*D2R){if(sunrise==null)sunrise=m;sunset=m;}}}
 // ouverture : toujours l'heure actuelle
 selMin=Math.max(M0,Math.min(M1,selMin));
-computeArc();
+computeSun();
 
 // --- plan : bâtiments et voies IGN BD TOPO, mer et végétation tirées du LiDAR
 const ROADS=PLAN.r.map(([w,k,n,c])=>{let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let i=0;i<c.length;i+=2){x0=Math.min(x0,c[i]);x1=Math.max(x1,c[i]);y0=Math.min(y0,c[i+1]);y1=Math.max(y1,c[i+1]);}return{w,k,n,c,x0,x1,y0,y1};});
@@ -450,36 +449,32 @@ function pick(p){if(curH&&curH<84)setH(NAT,true);select(p);}
 function setOpen(v){setH(v?Math.min(maxH(),NAT+200):NAT,true);}
 function zoomBy(f){flightId++;scale=clamp(scale*f,.18,10);drawMap();requestShadow(false);}
 // ---- cadran solaire
-const dial=$('dial');
+// v100 : le soleil glisse directement sur la barre des heures (plus d'arc), loin de l'heure affichée.
+// DPAD : marge de chaque côté, pour que le soleil ne soit pas coupé à 7 h et à 23 h
+const dial=$('dial'),DPAD=18;
 function drawDial(){
   const W=dial.clientWidth,H=dial.clientHeight;if(!W)return;
   const dpr=devicePixelRatio||1;if(dial.width!==Math.round(W*dpr)||dial.height!==Math.round(H*dpr)){dial.width=Math.round(W*dpr);dial.height=Math.round(H*dpr);}
   const g=dial.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
-  const pad=6,y0=H-30,X=m=>pad+(m-M0)/(M1-M0)*(W-2*pad),top=8,aH=y0-8-top,Y=el=>y0-9-(Math.max(0,el)/maxEl)*aH;
-  // arc du soleil
-  g.lineCap='round';g.lineJoin='round';
-  g.strokeStyle='#fff';g.globalAlpha=.16;g.lineWidth=1.6;g.beginPath();
-  ARC.forEach((el,i)=>{const x=X(M0+i*STEP),y=Y(el);i?g.lineTo(x,y):g.moveTo(x,y);});g.stroke();g.globalAlpha=1;
-  g.strokeStyle=TK.sun;g.globalAlpha=.55;g.lineWidth=2.6;g.beginPath();let started=false;
-  ARC.forEach((el,i)=>{const m=M0+i*STEP;if(m>selMin||el<=.5*D2R)return;const x=X(m),y=Y(el);started?g.lineTo(x,y):g.moveTo(x,y);started=true;});g.stroke();g.globalAlpha=1;
-  // frise : soleil de la terrasse choisie (sinon durée du jour)
-  const bx=X(M0),bw=X(M1)-bx;g.save();g.beginPath();g.roundRect(bx,y0,bw,8,4);g.clip();
-  g.fillStyle='rgba(255,255,255,.22)';g.fillRect(bx,y0,bw,8);
-  if(sel&&sel.day){g.fillStyle=TK.sun;for(let k=0;k<NM;k++){if(sel.day[k]===2)g.fillRect(X(M0+k*STEP),y0,(W-2*pad)/NM+.7,8);}}
-  else if(sunrise!=null){g.fillStyle=TK.sun;g.globalAlpha=.7;g.fillRect(X(Math.max(M0,sunrise)),y0,X(Math.min(M1,sunset))-X(Math.max(M0,sunrise)),8);g.globalAlpha=1;}
+  // BH : épaisseur de la barre, SR : rayon du soleil, y0 : haut de la barre
+  const pad=DPAD,BH=14,SR=15,y0=H-47,X=m=>pad+(m-M0)/(M1-M0)*(W-2*pad);
+  // barre : soleil de la terrasse choisie (sinon durée du jour)
+  const bx=X(M0)-DPAD+4,bw=X(M1)+DPAD-4-bx;g.save();g.beginPath();g.roundRect(bx,y0,bw,BH,BH/2);g.clip();
+  g.fillStyle='rgba(255,255,255,.2)';g.fillRect(bx,y0,bw,BH);g.fillStyle=TK.sun;
+  if(sel&&sel.day){for(let k=0;k<NM;k++){if(sel.day[k]===2)g.fillRect(X(M0+k*STEP),y0,(W-2*pad)/NM+.7,BH);}}
+  else if(sunrise!=null){g.globalAlpha=.7;g.fillRect(X(Math.max(M0,sunrise)),y0,X(Math.min(M1,sunset))-X(Math.max(M0,sunrise)),BH);g.globalAlpha=1;}
   g.restore();
   // repères d'heures
-  g.fillStyle='rgba(255,255,255,.72)';g.font='500 12px "DM Sans",sans-serif';g.textAlign='center';g.textBaseline='alphabetic';
-  for(const h of [8,12,16,20]){g.fillText(LANG==='en'?h+':00':h+' h',X(h*60),H-3);}
-  // curseur + soleil
-  const e=elAt(selMin),up=e>.5*D2R,tx=X(selMin),ty=up?Y(e):y0-9;
-  g.strokeStyle='#fff';g.globalAlpha=.3;g.lineWidth=1.5;g.beginPath();g.moveTo(tx,ty);g.lineTo(tx,y0+12);g.stroke();g.globalAlpha=1;
-  if(up){const gr=g.createRadialGradient(tx,ty,0,tx,ty,26);gr.addColorStop(0,'rgba(255,176,0,.32)');gr.addColorStop(1,'rgba(255,176,0,0)');g.fillStyle=gr;g.beginPath();g.arc(tx,ty,26,0,Math.PI*2);g.fill();}
-  g.globalAlpha=.78;g.fillStyle=up?TK.sun:'rgba(255,255,255,.6)';g.strokeStyle='rgba(24,17,10,.5)';g.lineWidth=2.5;g.beginPath();g.arc(tx,ty,8,0,Math.PI*2);g.fill();g.stroke();g.globalAlpha=1;
+  g.fillStyle='rgba(255,255,255,.8)';g.font='500 13px "DM Sans",sans-serif';g.textAlign='center';g.textBaseline='alphabetic';
+  for(const h of [8,12,16,20]){g.fillText(LANG==='en'?h+':00':h+' h',X(h*60),H-7);}
+  // soleil
+  const e=elAt(selMin),up=e>.5*D2R,tx=X(selMin),ty=y0+BH/2;
+  if(up){const R2=SR+15,gr=g.createRadialGradient(tx,ty,SR*.6,tx,ty,R2);gr.addColorStop(0,'rgba(255,176,0,.5)');gr.addColorStop(1,'rgba(255,176,0,0)');g.fillStyle=gr;g.beginPath();g.arc(tx,ty,R2,0,Math.PI*2);g.fill();}
+  g.fillStyle=up?TK.sun:'#b9b2a8';g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.arc(tx,ty,SR,0,Math.PI*2);g.fill();g.stroke();
   tutoPlace(tx,ty);
   dial.setAttribute('aria-valuenow',selMin);dial.setAttribute('aria-valuetext',hm(selMin));
 }
-function dialX(cx){const r=dial.getBoundingClientRect(),pad=6;
+function dialX(cx){const r=dial.getBoundingClientRect(),pad=DPAD;
   selMin=clamp(Math.round((M0+(cx-r.left-pad)/(r.width-2*pad)*(M1-M0))/5)*5,M0,M1);schedule(true);}
 dial.addEventListener('pointerdown',e=>{tutoDone();stopPlay(true);dial.setPointerCapture(e.pointerId);scrubbing=true;dialX(e.clientX);});
 dial.addEventListener('pointermove',e=>{if(scrubbing&&dial.hasPointerCapture(e.pointerId))dialX(e.clientX);});
@@ -488,7 +483,7 @@ dial.addEventListener('pointerup',dialEnd);dial.addEventListener('pointercancel'
 dial.addEventListener('keydown',e=>{const d={ArrowLeft:-10,ArrowDown:-10,ArrowRight:10,ArrowUp:10,PageDown:-60,PageUp:60}[e.key];
   if(d){e.preventDefault();tutoDone();stopPlay(true);selMin=clamp(selMin+d,M0,M1);schedule(true);clearTimeout(keySelT);keySelT=setTimeout(selFirstMap,350);}});
 
-// ---- v99 : tutoriel du premier lancement — une bulle au-dessus du soleil et un doigt qui glisse le long de l'arc.
+// ---- v99 : tutoriel du premier lancement — une bulle au-dessus du soleil et un doigt qui glisse le long de la barre.
 // Affiché une seule fois par appareil : dès que l'utilisateur a fait glisser le soleil ou touché « Compris », on ne le revoit plus.
 let tutoSeen=(()=>{try{return localStorage.getItem('solio-tuto-soleil')==='1';}catch(e){return false;}})(),tutoT=0,tutoAnim=null,tutoKey='';
 function tutoPlace(x,y){const b=$('tuto');if(b.hidden)return;
@@ -498,10 +493,9 @@ function tutoPlace(x,y){const b=$('tuto');if(b.hidden)return;
   f.style.left=(ox+x)+'px';f.style.top=(oy+y)+'px';
   if(tutoAnim){tutoAnim.cancel();tutoAnim=null;}
   if(reduced||!f.animate)return;
-  // le doigt suit la courbe du soleil : un peu à droite, un peu à gauche, puis retour
-  const pad=6,H=dial.clientHeight,aY=px=>{const m=M0+(px-pad)/(W-2*pad)*(M1-M0);return H-39-(Math.max(0,elAt(m))/maxEl)*(H-46);},
-    R=Math.min(70,W*.2),N=24,fr=[];
-  for(let i=0;i<=N;i++){const px=clamp(x+Math.sin(i/N*Math.PI*2)*R,pad,W-pad);fr.push({transform:'translate('+(px-x).toFixed(1)+'px,'+(aY(px)-y).toFixed(1)+'px)'});}
+  // le doigt suit la barre : un peu à droite, un peu à gauche, puis retour
+  const pad=DPAD,R=Math.min(70,W*.2),N=24,fr=[];
+  for(let i=0;i<=N;i++){const px=clamp(x+Math.sin(i/N*Math.PI*2)*R,pad,W-pad);fr.push({transform:'translate('+(px-x).toFixed(1)+'px,0)'});}
   tutoAnim=f.animate(fr,{duration:3600,iterations:Infinity,easing:'linear'});}
 function tutoHide(){clearTimeout(tutoT);if(tutoAnim){tutoAnim.cancel();tutoAnim=null;}$('tuto').hidden=true;$('tutoF').hidden=true;tutoKey='';}
 function tutoDone(){if($('tuto').hidden)return;tutoHide();tutoSeen=true;try{localStorage.setItem('solio-tuto-soleil','1');}catch(e){}}
@@ -751,10 +745,10 @@ $('fShade').onclick=()=>{showShade=!showShade;fSun=!showShade;trayMode='';schedu
 $('recenter').onclick=()=>{if(sel&&route&&route.p===sel)fitRoute(500);else goOverview(500);};
 $('zin').onclick=()=>zoomBy(1.4);$('zout').onclick=()=>zoomBy(1/1.4);
 $('date').onchange=e=>{const v=e.target.value.split('-').map(Number);
-  if(v.length===3&&v[0]){stopPlay(true);[dYear,dMonth,dDay]=[v[0],v[1]-1,v[2]];computeArc();if(G)computeDay();schedule(true);selFirstMap();}};
+  if(v.length===3&&v[0]){stopPlay(true);[dYear,dMonth,dDay]=[v[0],v[1]-1,v[2]];computeSun();if(G)computeDay();schedule(true);selFirstMap();}};
 document.querySelector('.datebtn').addEventListener('click',()=>{try{$('date').showPicker();}catch(e){}});
 $('now').onclick=()=>{stopPlay(true);const n=parisNow();[dYear,dMonth,dDay]=[n.y,n.mo,n.d];
-  selMin=clamp(Math.round(n.min/5)*5,M0,M1);computeArc();if(G)computeDay();schedule(true);selFirstMap();};
+  selMin=clamp(Math.round(n.min/5)*5,M0,M1);computeSun();if(G)computeDay();schedule(true);selFirstMap();};
 // fenêtres modales : le focus y entre, y reste (Tab) et revient au bouton d'origine à la fermeture
 const MODAL={el:null,back:null};
 function modalOpen(el,first){MODAL.el=el;MODAL.back=document.activeElement;setTimeout(()=>{const f=first&&$(first);if(f)try{f.focus({preventScroll:true});}catch(e){}},60);}
@@ -836,7 +830,7 @@ function resetNow(){const n=parisNow(),key=''+dYear+dMonth+dDay;let night='';
   dYear=n.y;dMonth=n.mo;dDay=n.d;selMin=Math.round(n.min/5)*5;
   if(!sunAt(selMin)){if(selMin>720){night='soir';const t=new Date(dYear,dMonth,dDay+1);dYear=t.getFullYear();dMonth=t.getMonth();dDay=t.getDate();}else night='matin';selMin=750;}
   if(typeof DEF_MIN==='number'){selMin=DEF_MIN;night='';}
-  selMin=clamp(selMin,M0,M1);computeArc();if(G&&(key!==''+dYear+dMonth+dDay||!SVS))computeDay();return night;}
+  selMin=clamp(selMin,M0,M1);computeSun();if(G&&(key!==''+dYear+dMonth+dDay||!SVS))computeDay();return night;}
 
 const THQ=new Set();
 function thumbsFor(){if(!GKEY||!RES.length)return;const ps=RES.slice(0,30).map(r=>r.p).filter(p=>!THQ.has(p.i));if(!ps.length)return;ps.forEach(p=>THQ.add(p.i));
@@ -915,7 +909,7 @@ $('galx').onclick=closeGal;
 addEventListener('keydown',e=>{if(e.key==='Escape'&&galP)closeGal();});
 
 // ---- photos Google Places (clé dans config.js)
-const APPV='v99',DG={};function diag(k,v){DG[k]=v;const e=document.querySelector('.ver');if(e)e.textContent=APPV+(DG.sv?' · '+DG.sv:'')+(DG.gp?' · '+DG.gp:'');}
+const APPV='v100',DG={};function diag(k,v){DG[k]=v;const e=document.querySelector('.ver');if(e)e.textContent=APPV+(DG.sv?' · '+DG.sv:'')+(DG.gp?' · '+DG.gp:'');}
 const GKEY=(window.GOOGLE_KEY||'').trim();let GP={},gpOff=!GKEY;const gpP=new Map(),GP_TTL=7*864e5,GP_MSG='Photos Google indisponibles pour le moment';
 // plafond d'appels Google (Places + Street View) par session : au-delà, l'app garde ses images locales
 const CALLS={n:0,max:250},callOk=()=>CALLS.n<CALLS.max&&++CALLS.n>0;
