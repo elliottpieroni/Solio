@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://places.googleapis.com https://maps.googleapis.com https://fonts.googleapis.com https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'; worker-src 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'; worker-src 'self'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Solio</title>
 <meta name="description" content="Solio : localisateur de terrasses ensoleillées autour de toi.">
@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:wght@300;500&family=Archivo+Black&family=Archivo:wght@500;700&family=Outfit:wght@200;300&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:wght@300;500&family=Outfit:wght@200;300&display=swap"></noscript>
-<link rel="stylesheet" href="style.css?v=89">
+<link rel="stylesheet" href="style.css?v=106">
 </head>
 <body>
 <div id="app">
@@ -39,6 +39,7 @@
 
   <button class="roundbtn glass recenter" id="recenter" hidden aria-label="Recentrer la carte"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.500"/><circle cx="12" cy="12" r="8"/><path d="M12 1.500v3M12 19.500v3M1.500 12h3M19.500 12h3.500"/></svg></button>
   <button class="roundbtn glass helpbtn" id="helpBtn" aria-label="Comment le classement est calculé">?</button>
+  <div class="mcred" id="mcred"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · <a href="https://geoservices.ign.fr/" target="_blank" rel="noopener">© IGN</a></div>
   <div class="zoom glass" id="zoom"><button id="zin" aria-label="Zoom avant">+</button><button id="zout" aria-label="Zoom arrière">−</button></div>
   <section class="panel glass" id="panel">
     <button class="grab" id="grab" aria-expanded="false" aria-label="Afficher la liste"></button>
@@ -157,10 +158,11 @@
         <li><b>40</b><div><strong>Soleil qui dure</strong><span>Jusqu’à 3&nbsp;h de soleil sans interruption à partir de l’heure choisie.</span></div></li>
         <li><b>30</b><div><strong>Proche à pied</strong><span>Distance réelle par les rues, pas à vol d’oiseau.</span></div></li>
         <li><b>20</b><div><strong>Bien ensoleillée</strong><span>Part moyenne de la terrasse au soleil, calculée avec le relief et les bâtiments.</span></div></li>
-        <li><b>10</b><div><strong>Terrasse confirmée</strong><span>Signalée par OpenStreetMap ou Google, ou vérifiée. 3 points si elle est seulement probable.</span></div></li>
+        <li><b>10</b><div><strong>Terrasse confirmée</strong><span>Signalée par OpenStreetMap ou vérifiée. 3 points si elle est seulement probable.</span></div></li>
       </ul>
       <p class="hint">La meilleure note passe en tête&nbsp;; à égalité, la plus proche.</p>
       <p class="hnow" id="helpNow" hidden></p>
+      <p class="hint src"><strong>Sources</strong><br><span>Lieux et terrasses :</span> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© les contributeurs d’OpenStreetMap</a> (<a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">ODbL</a>).<br><span>Relief, bâtiments, rues et vues aériennes :</span> <a href="https://geoservices.ign.fr/" target="_blank" rel="noopener">© IGN</a> (<a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/" target="_blank" rel="noopener">Licence Ouverte 2.0</a>).</p>
     </section>
   </div>
 
@@ -184,7 +186,7 @@
   </div>
 </div>
 
-<div class="ver" aria-hidden="true">v105</div>
+<div class="ver" aria-hidden="true">v106</div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="rot" id="rot" role="alert"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="15" y="5" width="18" height="38" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><path d="M24 38h0" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><b>Tourne ton téléphone</b><span>Solio se lit à la verticale.</span></div>
 <div class="gal" id="gal" hidden role="dialog" aria-modal="true" aria-label="Photos du lieu">
@@ -214,9 +216,8 @@ window.ZLOAD=(async()=>{const g=u=>{const ac=window.AbortController?new AbortCon
   const [idx,roads,pl]=await Promise.all([g('zone/index.json'),g('zone/roads.json'),g('zone/places.json')]);
   window.ZIDX=idx;window.PLAN={r:roads.r,n:roads.n};window.PD=pl;})();
 </script>
-<script src="config.js?v=89"></script>
 <script>
-ZLOAD.then(()=>{const s=document.createElement('script');s.src='app.js?v=89';document.body.appendChild(s);},
+ZLOAD.then(()=>{const s=document.createElement('script');s.src='app.js?v=106';document.body.appendChild(s);},
   ()=>{const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:99;display:grid;place-content:center;padding:24px;text-align:center;font:16px system-ui;background:#fff8ec;color:#2b2217';d.innerHTML='<b>Impossible de charger les données.</b><br>Vérifie ta connexion, puis réessaie.<br><button style="margin-top:18px;padding:12px 22px;border:0;border-radius:999px;background:#ffb000;color:#2a1700;font:600 16px system-ui" onclick="location.reload()">Réessayer</button>';document.body.appendChild(d);});
 </script>
 <script>

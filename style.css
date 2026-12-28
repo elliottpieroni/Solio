@@ -797,3 +797,9 @@ button,a,.gal,.galarr{touch-action:manipulation}
 .galtint{position:absolute;z-index:-1;left:0;right:0;bottom:0;top:var(--chipmid,44px);border-radius:28px 28px 0 0;background:linear-gradient(to top,rgba(20,14,4,.1),rgba(20,14,4,.25));pointer-events:none!important}
 .galsl .gb{position:absolute;left:0;right:0;bottom:0;height:var(--ib,0);border-radius:28px 28px 0 0;overflow:hidden}
 .galsl figure .gb img{top:auto;bottom:0;height:var(--gh,100%);max-height:none;filter:blur(3px);transform:scale(1.02);transform-origin:50% 100%}
+
+/* v106 : crédits des données (OpenStreetMap, IGN) */
+.mcred{position:absolute;left:calc(14px + env(safe-area-inset-left,0px));top:calc(70px + env(safe-area-inset-top,0px));z-index:2;padding:4px 9px;border-radius:999px;background:#000000a8;color:#fff;font:500 11px/1.3 'DM Sans',var(--body)}
+.mcred a,.help .src a{color:inherit}
+.mcred a{text-decoration:none}
+.help .src{font-size:12.5px}
