@@ -8,15 +8,17 @@ const KIND={restaurant:'Restaurant',cafe:'Café',bar:'Bar',pub:'Pub',fast_food:'
 const BOIRE=new Set(['bar','pub','cafe']);
 const PLACES=[['Place Nationale',136,27],['Marché provençal',288,-8],['Musée Picasso',343,-32],['Plage de la Gravette',401,190],['Port Vauban',376,640],['Place de Gaulle',-281,-48],['Place de la Poste',-105,70],...[['Juan-les-Pins',-1250,-1183],['Cap d’Antibes (la Garoupe)',387,-2930]].filter(([,x,y])=>ZIDX.tiles.some(([i,j])=>x>=ZIDX.x0+i*ZIDX.ts&&x<ZIDX.x0+(i+1)*ZIDX.ts&&y<=ZIDX.y1-j*ZIDX.ts&&y>ZIDX.y1-(j+1)*ZIDX.ts))];
 const P=PD.map(([n,k,x,y,o],i)=>({i,n,k,x,y,o}));
-// terrasse : OpenStreetMap, complété par terrasses.json (Google : 2 = confirmée, 1 = avis qui en parlent, 0 = pas de terrasse)
+// terrasse : OpenStreetMap, complété par terrasses.json, qui ne contient que des vérifications faites par nous
+// (sur place ou auprès du lieu : 2 = terrasse, 0 = pas de terrasse), jamais de contenu Google
 let TERR={},MAN=lsj('terr-manual');
 // MAN : choix faits à la main (revision.html) ; 2 = terrasse, 0 = pas de terrasse, -1 = pas sûr
 const hasT=p=>MAN[p.i]===2?true:MAN[p.i]===0?false:TERR[p.i]!=null?TERR[p.i]>0:!!(p.o||p.pr);
-const terrLabel=p=>MAN[p.i]===2||TERR[p.i]>0||p.o?' · terrasse':' · terrasse ?';
+const terrSure=p=>MAN[p.i]===2||TERR[p.i]>0||!!p.o;
 function openFrac(x,y){let n=0,o=0;for(let dy=-6;dy<=6;dy++)for(let dx=-6;dx<=6;dx++){if(dx*dx+dy*dy>36)continue;const X=x+dx,Y=y+dy,h=hS(X,Y);if(h===-1e9)continue;n++;if(h-hT(X,Y)<.8)o++;}return n?o/n:0;}
 fetch('terrasses.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).then(j=>{if(!j||!Object.keys(j).length)return;TERR=j;
   if(typeof G!=='undefined'&&G){CARDS.clear();trayMode='';if(top5Mode)filter();schedule(false);}}).catch(()=>{});
-const aerOf=p=>p.i<NTH?'thumbs/t'+p.i+'.jpg':visOf(p);
+const hasAer=p=>p.i>=80&&p.i<235; // vues aériennes présentes dans thumbs/ (lignes 80 à 234) ; les autres lieux ont un plan dessiné
+const aerOf=p=>hasAer(p)?'thumbs/t'+p.i+'.jpg':planImg(p);
 const sv=p=>'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+(LAT+p.y/KY).toFixed(6)+','+(LON+p.x/KX).toFixed(6);
 const nav=p=>'https://www.google.com/maps/dir/?api=1&travelmode=walking&destination='+(LAT+p.y/KY).toFixed(6)+','+(LON+p.x/KX).toFixed(6);
 function lastSun(y,m){const d=new Date(Date.UTC(y,m+1,0));return d.getUTCDate()-d.getUTCDay();}
@@ -39,7 +41,6 @@ function sun(t){
 let G=null; // non nul dès que le relief autour du départ est prêt
 const ZONE={x0:ZIDX.x0,y1:ZIDX.y1,nx:ZIDX.nx,ny:ZIDX.ny,ts:ZIDX.ts,max:20};ZONE.w=ZONE.nx*ZONE.ts;ZONE.h=ZONE.ny*ZONE.ts;
 const TS=ZONE.ts,TA=new Array(ZONE.nx*ZONE.ny),TILES=new Map(),TLOAD=new Map(),ZSET=new Set(ZIDX.tiles.map(t=>t[0]+'_'+t[1]));
-const NTH=235; // les 235 premiers lieux ont une vue aérienne (thumbs/)
 const bbox=c=>{let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let i=0;i<c.length;i+=2){x0=Math.min(x0,c[i]);x1=Math.max(x1,c[i]);y0=Math.min(y0,c[i+1]);y1=Math.max(y1,c[i+1]);}return{c,x0,x1,y0,y1};};
 // décompression gzip de secours (iOS < 16.4 : pas de DecompressionStream)
 function inflateGz(u8){let p=10;const fl=u8[3];
@@ -417,7 +418,6 @@ function renderCards(){
   for(const {p,d,st} of list){const el=CARDS.get(p.i)||makeCard(p);paintCard(el,p,d,st);els.push(el);}
   const same=trayMode==='cards'&&tray.children.length===els.length&&els.every((e,i)=>tray.children[i]===e);
   if(!same){trayMode='cards';tray.replaceChildren(...els);if(sel)centerCard(sel,false);}
-  thumbsFor();
 }
 $('tray').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;
   if(b.dataset.a==='retry'){boot();return;}
@@ -686,7 +686,7 @@ function topSpots(all){
     let j=k,cs=0;while(j<NM&&p.day[j]===2){if(j-k<SUN_CAP/STEP)cs+=p.dayF[j];j++;}
     const sunMin=(j-k)*STEP;if(sunMin<sunNeed)continue;
     const d=walkDist(p,fx,fy);if(d>R)continue;
-    const nS=Math.min(j-k,SUN_CAP/STEP),terr=p.o||TERR[p.i]===2||MAN[p.i]===2?1:p.pr?.3:0;
+    const nS=Math.min(j-k,SUN_CAP/STEP),terr=terrSure(p)?1:p.pr?.3:0;
     const parts={sun:Math.min(sunMin,SUN_CAP)/SUN_CAP*SC_W.sun,cov:(nS?cs/nS/100:0)*SC_W.cov,near:(1-d/R)*SC_W.near,terr:terr*SC_W.terr};
     out.push({p,d,st,sunMin,parts,score:parts.sun+parts.cov+parts.near+parts.terr});}
   out.sort((a,b)=>b.score-a.score||a.d-b.d);return all?out:out.slice(0,5);
@@ -698,11 +698,10 @@ function spotCard(r,i){
   const img=el.querySelector('img'),aer=aerOf(p),pic=photoOf(p),phEl=el.querySelector('.ph');
   img.src=pic||aer;if(pic)phEl.classList.add('has-photo');
   img.onerror=()=>{if(pic&&phEl.classList.contains('has-photo')){phEl.classList.remove('has-photo');img.src=aer;}else img.style.display='none';};
-  if(pic&&i===0&&p.i<NTH){const ins=document.createElement('span');ins.className='aer';const ai=new Image();ai.alt='';ai.src=aer;const am=document.createElement('span');am.className='mk '+(st===2?'sun':'sh');
+  if(pic&&i===0&&hasAer(p)){const ins=document.createElement('span');ins.className='aer';const ai=new Image();ai.alt='';ai.src=aer;const am=document.createElement('span');am.className='mk '+(st===2?'sun':'sh');
     const sp=80/1.8;am.style.left=(50+(p.sx-p.x)/sp*100)+'%';am.style.top=(50-(p.sy-p.y)/sp*100)+'%';ins.append(ai,am);phEl.appendChild(ins);}
   const mk=el.querySelector('.mk'),span=80;
   mk.className='mk '+(st===2?'sun':'sh');mk.style.left=(50+(p.sx-p.x)/span*100)+'%';mk.style.top=(50-(p.sy-p.y)/span*100)+'%';
-  if(GP[p.i]&&GP[p.i].u&&i===0&&photoOf(p)===GP[p.i].u){const cr=document.createElement('span');cr.className='gcred';cr.textContent='Photo © '+(GP[p.i].a||'contributeur')+' · Google';phEl.appendChild(cr);}
   el.querySelector('.rk').textContent=i===0?'N° 1 · meilleur spot':String(i+1);
   el.querySelector('.sn').textContent=p.n;
   el.querySelector('.sk').textContent=(KIND[p.k]||p.k);
@@ -720,9 +719,6 @@ async function renderTop5(){
   if(!G){box.innerHTML='<div class="skel">Calcul des ombres sur le relief LiDAR…</div>';await READY;}
   t5List=topSpots();box.replaceChildren();
   if(!t5List.length){box.innerHTML='<div class="empty"><b>Aucune terrasse ensoleillée</b><span>Élargis la distance ou réduis les minutes de soleil.</span></div>';return;}
-  let late=false;
-  if(GKEY){const ens=mediaEnsure(t5List.map(r=>r.p));const t=await Promise.race([ens.then(()=>'ok'),new Promise(res=>setTimeout(()=>res('late'),1600))]);
-    if(t==='late')ens.then(ch=>{if(ch&&$('top5').classList.contains('on'))renderTop5();});}
   t5List.forEach((r,i)=>box.appendChild(spotCard(r,i)));box.scrollTop=0;
 }
 function showTop5(){go('top5');renderTop5();}
@@ -845,16 +841,11 @@ function resetNow(){const n=parisNow(),key=''+dYear+dMonth+dDay;let night='';
   if(typeof DEF_MIN==='number'){selMin=DEF_MIN;night='';}
   selMin=clamp(selMin,M0,M1);computeArc();if(G&&(key!==''+dYear+dMonth+dDay||!SVS))computeDay();return night;}
 
-const THQ=new Set();
-function thumbsFor(){if(!GKEY||!RES.length)return;const ps=RES.slice(0,30).map(r=>r.p).filter(p=>!THQ.has(p.i));if(!ps.length)return;ps.forEach(p=>THQ.add(p.i));
-  mediaEnsure(ps).then(()=>{for(const p of ps){const el=CARDS.get(p.i);if(!el)continue;const th=el.querySelector('.th'),im=th&&th.querySelector('img'),u=photoOf(p);if(im&&u&&im.getAttribute('src')!==u){th.classList.add('has-photo');im.src=u;}}
-    if(top5Mode&&$('top5').classList.contains('on')){renderTop5();}});}
 function openTop5Map(keep){
   stopPlay();top5Mode=true;dist=walkMin*WALK;save();go(null);layout();sel=null;route=null;filter();render(true,true);
   if(RES.length){try{select(RES[0].p,{scroll:false});refit();}catch(e){goOverview(keep?400:0);}}else goOverview(keep?400:0);
   if(!G||areaLost())toast(RELIEF_ERR+'. Vérifie ta connexion.');
-  else if(!RES.length)toast('Aucune terrasse ensoleillée dans ce rayon : élargis la distance ou réduis les minutes de soleil.');
-  thumbsFor();}
+  else if(!RES.length)toast('Aucune terrasse ensoleillée dans ce rayon : élargis la distance ou réduis les minutes de soleil.');}
 $('walkGo').onclick=async()=>{save();closeWalk();await READY;if(!G)await boot(); // échec au démarrage : on retente avant d'ouvrir la carte
   let night='';
   try{night=resetNow();}catch(e){console.warn(e);}
@@ -882,43 +873,59 @@ $('walkX').onclick=closeWalk;$('walkScrim').onclick=closeWalk;
 $('walkChip').onclick=openWalk;
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('walk').hidden)closeWalk();});
 
-// ---- vraies photos des établissements (photos.json, produit par build_photos.py)
+// ---- photos des établissements (photos.json). Désactivées tant que leur origine et leurs droits ne sont pas établis :
+// passer PHOTOS_ON à true pour les réafficher.
+const PHOTOS_ON=false;
 var PHOTOS={};
-const visOf=p=>'visuels/v'+((BOIRE.has(p.k)?0:8)+(p.i*5+p.n.length)%8)+'.jpg';
+const photoOf=p=>PHOTOS[p.i]||null;
 
-// ---- galerie photos du lieu (Google Maps)
-let galP=null,GPERR='';
-const gpNear=(pl,p)=>pl.location&&Math.hypot((pl.location.longitude-(LON+p.x/KX))*KX,(pl.location.latitude-(LAT+p.y/KY))*KY)<45;
-// photos de la galerie : la liste (jusqu'à 10) est mémorisée avec le lieu, donc un seul appel Places par lieu
-async function gpPhotos(p){if(!GKEY)return [];
-  if(!gpOk(p))await gpFetch(p);else if(GP[p.i]&&GP[p.i].u&&!GP[p.i].l)await gpFetch(p,true); // ancienne entrée sans liste
-  const g=GP[p.i];if(g&&g.l)return g.l.map(x=>({u:gpMedia(x.n,900),a:x.a}));
-  if(gpOff&&!GPERR)GPERR=GP_MSG;return [];}
+// ---- images faites par Solio : plan IGN dessiné sur le téléphone, et vue aérienne IGN avec le repère du lieu
+const PLANIMG=new Map();
+function dotAt(g,x,y,r,sunny){g.fillStyle=css(sunny?'--sun':'--shade');g.strokeStyle='#fff';g.lineWidth=r/3;g.beginPath();g.arc(x,y,r,0,7);g.fill();g.stroke();}
+// vignette de liste : plan de 80 m de côté, comme les vues aériennes de thumbs/
+function planImg(p){let u=PLANIMG.get(p.i);if(u)return u;const c=document.createElement('canvas');c.width=c.height=400;const g=c.getContext('2d');
+  drawPlan(g,400,400,p.x,p.y,5);dotAt(g,200+(p.sx-p.x)*5,200-(p.sy-p.y)*5,11,true);
+  g.fillStyle='rgba(38,30,20,.42)';g.fillRect(0,0,400,400); // un peu plus sombre, pour que le nom écrit en blanc reste lisible
+  u=c.toDataURL('image/jpeg',.85);PLANIMG.set(p.i,u);return u;}
+// fiche : plan plein écran avec les ombres de l'heure choisie ; le lieu est placé au milieu de la partie visible (py, en px)
+function planSlide(p,w,h,py){const k=Math.max(w/80,3),dpr=Math.min(2,devicePixelRatio||1),c=document.createElement('canvas');c.width=w*dpr;c.height=h*dpr;const g=c.getContext('2d');g.scale(dpr,dpr);
+  const cx=p.sx,cy=p.sy-(h/2-py)/k,s=sunAt(selMin);drawPlan(g,w,h,cx,cy,k);
+  if(s){const cs=.5,nx=Math.ceil(w/k/cs),ny=Math.ceil(h/k/cs);g.imageSmoothingEnabled=true;g.drawImage(shadowMask(nx,ny,cs,cx-w/2/k,cy+h/2/k,s),0,0,nx*cs*k,ny*cs*k);}
+  drawLabels(g,w,h,cx,cy,k);dotAt(g,w/2,py,10,stateAt(p,selMin)===2);
+  {const y=2*py,gr=g.createLinearGradient(0,y-30,0,y+30);gr.addColorStop(0,'rgba(38,30,20,0)');gr.addColorStop(1,'rgba(38,30,20,.45)');g.fillStyle=gr;g.fillRect(0,y-30,w,h-y+30);} // derrière les infos
+  return c.toDataURL('image/jpeg',.88);}
+// vue aérienne (400 px pour 80 m) : on la cadre sur la partie visible au lieu de l'étirer sur toute la hauteur
+function aerSlide(p,w,h,py){return new Promise((ok,ko)=>{const im=new Image();im.onerror=ko;im.onload=()=>{const dpr=Math.min(2,devicePixelRatio||1),c=document.createElement('canvas');c.width=w*dpr;c.height=h*dpr;const g=c.getContext('2d');g.scale(dpr,dpr);
+  const z=Math.max(w,2*py),x0=(w-z)/2,y0=py-z/2,e=y0+z;g.imageSmoothingQuality='high';
+  // sous la photo (derrière les infos), son reflet : pas de bande vide
+  g.save();g.translate(0,2*e);g.scale(1,-1);g.drawImage(im,x0,y0,z,z);g.restore();g.drawImage(im,x0,y0,z,z);
+  dotAt(g,x0+(.5+(p.sx-p.x)/80)*z,y0+(.5-(p.sy-p.y)/80)*z,10,stateAt(p,selMin)===2);ok(c.toDataURL('image/jpeg',.88));};im.src='thumbs/t'+p.i+'.jpg';});}
+
+// ---- fiche du lieu
+let galP=null;
 async function openGal(p){try{return await openGal0(p);}catch(e){toast('Galerie : '+(e&&e.message||e));}}
 async function openGal0(p){galP=p;const g=$('gal'),sl=$('galsl');g.hidden=false;modalOpen(g,'galx');sl.replaceChildren();sl.scrollLeft=0;
   {const gn=$('galn'),w=p.n.split(' ');gn.textContent='';if(w.length<2)gn.textContent=p.n;else{let bi=1,bd=1e9;for(let i=1;i<w.length;i++){const d=Math.abs(w.slice(0,i).join(' ').length-w.slice(i).join(' ').length);if(d<bd){bd=d;bi=i;}}gn.append(w.slice(0,bi).join(' '),document.createElement('br'),w.slice(bi).join(' '));}}const st=stateAt(p,selMin),[,txt]=pill(p,st);
   let wm=0;try{const [,fx,fy]=PLACES[from];wm=Math.max(1,Math.round(Math.hypot(p.sx-fx,p.sy-fy)*1.25/WALK));}catch(e){}
-  $('galk').textContent=(KIND[p.k]||p.k)+(wm?' · '+wm+' min à pied':'');
+  $('galk').textContent=(KIND[p.k]||p.k)+(wm?' · '+wm+' min à pied':'')+(terrSure(p)?'':' · terrasse à confirmer');
   {const m=/^(.*?)(\d{1,2}(?:\s?h\s?|:)\d{2})$/.exec(txt),uv=$('galuv');$('galul').textContent=m?m[1].trim().replace(/[’']$/,'’').replace(/jusqu’à$/,'Soleil jusqu’à').replace(/^Soleil Soleil/,'Soleil'):'';uv.textContent='';if(m){const hh=/(\d{1,2})(?:\s?h\s?|:)(\d{2})/.exec(m[2]);if(LANG==='en')uv.textContent=hh[1]+':'+hh[2];else uv.append(hh[1]+' h',document.createElement('br'),hh[2]);}else uv.textContent=txt;uv.classList.toggle('sm',!m);
    if(m&&!/^Soleil/.test($('galul').textContent))$('galul').textContent=m[1].trim();
    const bar=$('galbar');bar.replaceChildren();try{if(!p.day)dayFor(p);let k=0;while(k<NM){if(p.day[k]===2){let j=k;while(j<NM&&p.day[j]===2)j++;const e=document.createElement('i');e.style.left=(k/NM*100)+'%';e.style.width=((j-k)/NM*100)+'%';bar.appendChild(e);k=j;}else k++;}
    const u=document.createElement('u');u.style.left=(Math.max(0,Math.min(1,(selMin-M0)/(M1-M0)))*100)+'%';bar.appendChild(u);}catch(e){}}
   $('galgo').href=nav(p);$('galsv').href=sv(p);$('galcount').textContent='';$('galcr').textContent='';
-  const slides=[];
-  const svu=(svOk(p)&&SV[p.i].u)||null;if(svu)slides.push({u:svu,a:'',sv:1});
-  const pk=u=>{const m=/places\/[^/]+\/photos\/[^/?]+/.exec(String(u));return m?m[0]:String(u).replace(/(\/media)\?.*$/,'$1');},add=l=>{for(const x of l)if(!slides.some(s=>pk(s.u)===pk(x.u)))slides.push(x);};
-  if(GP[p.i]&&GP[p.i].u)add([{u:GP[p.i].u,a:GP[p.i].a}]);
-  const draw=()=>{const list=slides.length?slides.filter(s=>!s.sv).concat(slides.filter(s=>s.sv)):[{u:PHOTOS[p.i]||visOf(p),a:'',fb:1}];
-    // v101 : fond flou des infos = copie floutée de chaque photo (pas de « backdrop-filter », source de rectangles noirs sous iOS, voir v87)
-    // v104 : la copie est dans la même figure que sa photo, donc les deux défilent exactement ensemble
-    sl.replaceChildren();list.forEach((s,i)=>{const f=document.createElement('figure');f.className='ld';const im=new Image();im.alt=p.n;
-      // v87 : toutes les photos sont demandées tout de suite ; la photo n'est montrée qu'une fois chargée (plus de rectangle noir en attendant)
-      im.onload=()=>{f.classList.remove('ld');const b=document.createElement('div'),c=new Image();b.className='gb';c.alt='';c.src=s.u;b.appendChild(c);f.appendChild(b);im.onload=null;};im.onerror=()=>{f.remove();upd();};im.src=s.u;f.appendChild(im);f.dataset.a=s.sv?'Street View · Google':s.fb?'':('Photo © '+(s.a||'contributeur')+' · Google');sl.appendChild(f);});upd();};
+  galSize();const w=sl.clientWidth||390,h=sl.clientHeight||700,py=Math.round((h-$('galtint').offsetHeight)/2);
+  const slides=[];if(photoOf(p))slides.push({u:photoOf(p),c:''});
+  if(hasAer(p))try{slides.push({u:await aerSlide(p,w,h,py),c:'Vue aérienne © IGN'});}catch(e){} // hors ligne : le plan suffit
+  if(galP!==p)return;
+  slides.push({u:planSlide(p,w,h,py),c:'Plan et ombres à '+hm(selMin)+' · données © IGN'});
   const upd=()=>{const fs=[...sl.children],w=sl.clientWidth||1,i=Math.min(fs.length-1,Math.round(sl.scrollLeft/w));
     $('galcount').textContent=fs.length>1?(i+1)+' / '+fs.length:'';{const d=$('galdots');if(d.children.length!==fs.length){d.replaceChildren();fs.forEach(()=>d.appendChild(document.createElement('i')));}[...d.children].forEach((e,n)=>e.classList.toggle('on',n===i));}$('galprev').classList.toggle('off',fs.length<2||i<=0);$('galnext').classList.toggle('off',fs.length<2||i>=fs.length-1);$('galcr').textContent=(fs[i]&&fs[i].dataset.a)||'';};
-  sl.onscroll=upd;galSize();draw();$('galprev').onclick=()=>sl.scrollBy({left:-sl.clientWidth,behavior:'smooth'});$('galnext').onclick=()=>sl.scrollBy({left:sl.clientWidth,behavior:'smooth'});
-  if(GKEY&&!svOk(p))svFetch(p).then(()=>{if(galP===p&&svOk(p)&&SV[p.i].u){add([]);slides.unshift({u:SV[p.i].u,a:'',sv:1});draw();}});
-  GPERR='';const more=await gpPhotos(p);if(galP!==p)return;if(more.length){add(more);draw();}else{const g=[...sl.children].some(f=>/googleapis/.test(f.querySelector('img')&&f.querySelector('img').src||''));if(!g)$('galcr').textContent=GPERR||'Pas de photo Google pour ce lieu';}}
+  // v101 : fond flou des infos = copie floutée de chaque image (pas de « backdrop-filter », source de rectangles noirs sous iOS, voir v87)
+  // v104 : la copie est dans la même figure que son image, donc les deux défilent exactement ensemble
+  for(const s of slides){const f=document.createElement('figure');f.className='ld';const im=new Image();im.alt=p.n;
+    im.onload=()=>{f.classList.remove('ld');const b=document.createElement('div'),c=new Image();b.className='gb';c.alt='';c.src=s.u;b.appendChild(c);f.appendChild(b);im.onload=null;};
+    im.onerror=()=>{f.remove();upd();};im.src=s.u;f.appendChild(im);f.dataset.a=s.c;sl.appendChild(f);}
+  sl.onscroll=upd;upd();$('galprev').onclick=()=>sl.scrollBy({left:-sl.clientWidth,behavior:'smooth'});$('galnext').onclick=()=>sl.scrollBy({left:sl.clientWidth,behavior:'smooth'});}
 // hauteur du rectangle des infos et de la photo, pour caler la copie floutée dessous
 function galSize(){const sl=$('galsl');sl.style.setProperty('--ib',$('galtint').offsetHeight+'px');sl.style.setProperty('--gh',sl.clientHeight+'px');}
 if(window.ResizeObserver){const ro=new ResizeObserver(galSize);ro.observe($('galtint'));ro.observe($('galsl'));}else addEventListener('resize',galSize);
@@ -926,54 +933,10 @@ function closeGal(){modalClose($('gal'));$('gal').hidden=true;galP=null;}
 $('galx').onclick=closeGal;
 addEventListener('keydown',e=>{if(e.key==='Escape'&&galP)closeGal();});
 
-// ---- photos Google Places (clé dans config.js)
-const APPV='v105',DG={};function diag(k,v){DG[k]=v;const e=document.querySelector('.ver');if(e)e.textContent=APPV+(DG.sv?' · '+DG.sv:'')+(DG.gp?' · '+DG.gp:'');}
-const GKEY=(window.GOOGLE_KEY||'').trim();let GP={},gpOff=!GKEY;const gpP=new Map(),GP_TTL=7*864e5,GP_MSG='Photos Google indisponibles pour le moment';
-// plafond d'appels Google (Places + Street View) par session : au-delà, l'app garde ses images locales
-const CALLS={n:0,max:250},callOk=()=>CALLS.n<CALLS.max&&++CALLS.n>0;
-const gpMedia=(n,w)=>'https://places.googleapis.com/v1/'+n+'/media?maxWidthPx='+w+'&key='+GKEY;
-GP=lsj('gp-v2');
-const gpOk=p=>{const g=GP[p.i];return g&&Date.now()-g.t<(g.u?GP_TTL:864e5);};
-let SV=lsj('sv-v2'),svOff=!GKEY;const svBusy=new Set(),SV_TTL=30*864e5;
-const svOk=p=>SV[p.i]&&Date.now()-SV[p.i].t<(SV[p.i].u?SV_TTL:864e5);
-async function svFetch(p){if(svOff||svOk(p)||svBusy.has(p.i)||!callOk())return false;svBusy.add(p.i);
-  const lat=LAT+p.y/KY,lon=LON+p.x/KX,base='https://maps.googleapis.com/maps/api/streetview',key='&key='+GKEY;
-  try{let u=null;
-    try{const r=await fetch(base+'/metadata?location='+lat+','+lon+'&radius=60&source=outdoor'+key);
-      if(r.status===403||r.status===401){svOff=true;diag('sv','SV '+r.status);return false;}
-      const j=await r.json();
-      if(j.status==='OK'){const dx=(lon-j.location.lng)*KX,dy=(lat-j.location.lat)*KY,h=Math.round((Math.atan2(dx,dy)*180/Math.PI+360)%360);
-        u=base+'?size=480x360&pano='+encodeURIComponent(j.pano_id)+'&heading='+h+'&fov=75&pitch=6&source=outdoor&return_error_code=true'+key;}
-      else if(j.status==='REQUEST_DENIED'){svOff=true;diag('sv','SV refusé');return false;}
-    }catch(e){ u=base+'?size=480x360&location='+lat+','+lon+'&fov=85&pitch=6&source=outdoor&return_error_code=true'+key; }
-    if(u)diag('sv','SV ok');
-    SV[p.i]=u?{t:Date.now(),u}:{t:Date.now()};
-    try{localStorage.setItem('sv-v2',JSON.stringify(SV));}catch(e){}
-    return !!u;
-  }finally{svBusy.delete(p.i);}}
-async function mediaEnsure(ps){if(!GKEY)return false;const a=await gpEnsure(ps);const left=ps.filter(p=>!(GP[p.i]&&GP[p.i].u));const b=await Promise.all(left.map(p=>svFetch(p)));return a||b.some(Boolean);}
-const photoOf=p=>(GP[p.i]&&GP[p.i].u&&Date.now()-GP[p.i].t<GP_TTL?GP[p.i].u:null)||(svOk(p)&&SV[p.i].u)||PHOTOS[p.i]||visOf(p);
-const gpNorm=s=>(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ');
-function gpSame(a,b){a=gpNorm(a).trim();b=gpNorm(b).trim();if(!a||!b)return false;if(a.includes(b)||b.includes(a))return true;
-  const ta=a.split(/ +/).filter(t=>t.length>3),tb=b.split(/ +/).filter(t=>t.length>3);return ta.some(t=>tb.includes(t));}
-function gpFetch(p,force){if(gpOff||(!force&&gpOk(p)))return Promise.resolve(false);if(gpP.has(p.i))return gpP.get(p.i);
-  const pr=gpFetch0(p).finally(()=>gpP.delete(p.i));gpP.set(p.i,pr);return pr;}
-async function gpFetch0(p){
-  if(!callOk()){GPERR=GP_MSG;diag('gp','GP plafond');return false;}
-  const au=x=>(x.authorAttributions&&x.authorAttributions[0]&&x.authorAttributions[0].displayName)||'';
-  try{const r=await fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',
-      headers:{'Content-Type':'application/json','X-Goog-Api-Key':GKEY,'X-Goog-FieldMask':'places.displayName,places.photos,places.location'},
-      body:JSON.stringify({textQuery:p.n+' Antibes',maxResultCount:1,languageCode:'fr',locationBias:{circle:{center:{latitude:LAT+p.y/KY,longitude:LON+p.x/KX},radius:70}}})});
-    if(!r.ok){if(r.status===400||r.status===401||r.status===403)gpOff=true;diag('gp','GP '+r.status);console.warn('Google Places : erreur '+r.status);GPERR=GP_MSG;return false;}
-    const j=await r.json(),pl=(j.places||[])[0],ok=pl&&(gpSame(pl.displayName&&pl.displayName.text,p.n)||gpNear(pl,p)),phs=ok?(pl.photos||[]).slice(0,10):[];
-    GPERR=pl?'':'Aucun lieu trouvé sur Google Maps';
-    GP[p.i]=phs.length?{t:Date.now(),u:gpMedia(phs[0].name,800),a:au(phs[0]),l:phs.map(x=>({n:x.name,a:au(x)}))}:{t:Date.now()};
-    try{localStorage.setItem('gp-v2',JSON.stringify(GP));}catch(e){}
-    if(phs.length)diag('gp','GP ok');
-    return phs.length>0;
-  }catch(e){diag('gp','GP réseau');console.warn(e);GPERR=GP_MSG;return false;}}
-async function gpEnsure(ps){const rs=await Promise.all(ps.map(p=>gpFetch(p)));return rs.some(Boolean);}
-fetch('photos.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).then(j=>{
+const APPV='v106';
+// v106 : plus d'appels Google ; on efface les réponses gardées par les anciennes versions
+try{localStorage.removeItem('gp-v2');localStorage.removeItem('sv-v2');}catch(e){}
+if(PHOTOS_ON)fetch('photos.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).then(j=>{
   PHOTOS=j||{};if(!Object.keys(PHOTOS).length)return;
   CARDS.clear();trayMode='';
   if($('top5').classList.contains('on')&&G)renderTop5();else if(G)schedule(false);
@@ -995,10 +958,10 @@ if(LANG==='en'){(()=>{
    'La localisation n’est pas disponible sur cet appareil.':'Location is not available on this device.','Localisation refusée. Autorisez-la dans Réglages > Confidentialité > Service de localisation.':'Location denied. Allow it in Settings > Privacy > Location Services.','Position introuvable pour le moment. Réessayez dehors ou choisissez un point dans la liste.':'Position not found right now. Try again outside or pick a point in the list.',
    'Aucune terrasse ensoleillée dans ce rayon : élargis la distance ou réduis les minutes de soleil.':'No sunny terrace in this radius: widen the distance or reduce the minutes of sun.','Le soleil est couché : on te montre demain à 12 h 30.':'The sun has set: showing you tomorrow at 12:30.','Le soleil n’est pas encore levé : on te montre aujourd’hui à 12 h 30.':'The sun has not risen yet: showing you today at 12:30.',
    'Bois un verre en terrasse':'Have a drink on a terrace','Mange en terrasse':'Eat on a terrace','au soleil':'in the sun','ici :':'here:',
-   'Pour boire un verre':'To grab a drink','Pour manger dehors':'To eat outside','Aucun lieu trouvé sur Google Maps':'No place found on Google Maps','Pas de photo Google pour ce lieu':'No Google photo for this place','Photos Google indisponibles pour le moment':'Google photos unavailable right now','Vérifie ta connexion, puis réessaie.':'Check your connection, then try again.','Réessayer':'Retry','Recentrer la carte':'Recenter the map',
-   'Comment le classement est calculé':'How the ranking works','Le classement':'How we rank','Comment on choisit le N° 1':'How we pick No. 1','Soleil qui dure':'Lasting sun','Jusqu’à 3 h de soleil sans interruption à partir de l’heure choisie.':'Up to 3 h of uninterrupted sun from the chosen time.','Proche à pied':'Short walk','Distance réelle par les rues, pas à vol d’oiseau.':'Real walking distance along the streets, not as the crow flies.','Bien ensoleillée':'Well lit','Part moyenne de la terrasse au soleil, calculée avec le relief et les bâtiments.':'Average share of the terrace in the sun, computed from terrain and buildings.','Terrasse confirmée':'Confirmed terrace','Signalée par OpenStreetMap ou Google, ou vérifiée. 3 points si elle est seulement probable.':'Listed on OpenStreetMap or Google, or checked by hand. 3 points if only likely.','La meilleure note passe en tête ; à égalité, la plus proche.':'The highest score comes first; on a tie, the closest one.'};
-  const FR=[[/Vous êtes hors de la zone couverte \(commune d’Antibes\)\. Point de départ : /,'You are outside the covered area (Antibes). Starting point: '],[/Soleil jusqu’au soir/g,'Sun until evening'],[/Soleil jusqu’à/g,'Sun until'],[/Ombre jusqu’au coucher/g,'Shade until sunset'],[/Ombre · soleil à/g,'Shade · sun at'],[/ombres à/g,'shade at'],[/ min à pied/g,' min walk'],[/· terrasse \?/g,'· terrace ?'],[/· terrasse/g,'· terrace'],
-    [/^Glacier(?= ·|$)/,'Ice cream'],[/Restauration rapide/g,'Fast food'],[/Lever (\d+) h (\d\d) · coucher/g,'Sunrise $1:$2 · sunset'],[/^(\d+) h$/,'$1:00'],[/(\d+) h (\d\d)/g,'$1:$2'],[/(\d),(\d) km/g,'$1.$2 km'],[/^Agrandir la vue aérienne de /,'Enlarge aerial view of '],[/contributeur/g,'contributor']];
+   'Pour boire un verre':'To grab a drink','Pour manger dehors':'To eat outside','Vérifie ta connexion, puis réessaie.':'Check your connection, then try again.','Réessayer':'Retry','Recentrer la carte':'Recenter the map',
+   'Comment le classement est calculé':'How the ranking works','Le classement':'How we rank','Comment on choisit le N° 1':'How we pick No. 1','Soleil qui dure':'Lasting sun','Jusqu’à 3 h de soleil sans interruption à partir de l’heure choisie.':'Up to 3 h of uninterrupted sun from the chosen time.','Proche à pied':'Short walk','Distance réelle par les rues, pas à vol d’oiseau.':'Real walking distance along the streets, not as the crow flies.','Bien ensoleillée':'Well lit','Part moyenne de la terrasse au soleil, calculée avec le relief et les bâtiments.':'Average share of the terrace in the sun, computed from terrain and buildings.','Terrasse confirmée':'Confirmed terrace','Signalée par OpenStreetMap ou vérifiée. 3 points si elle est seulement probable.':'Listed on OpenStreetMap or checked. 3 points if only likely.','Lieux et terrasses :':'Places and terraces:','© les contributeurs d’OpenStreetMap':'© OpenStreetMap contributors','Relief, bâtiments, rues et vues aériennes :':'Terrain, buildings, streets and aerial views:','La meilleure note passe en tête ; à égalité, la plus proche.':'The highest score comes first; on a tie, the closest one.'};
+  const FR=[[/^Plan et ombres à /,'Map and shade at '],[/ · données © IGN$/,' · data © IGN'],[/Vous êtes hors de la zone couverte \(commune d’Antibes\)\. Point de départ : /,'You are outside the covered area (Antibes). Starting point: '],[/Soleil jusqu’au soir/g,'Sun until evening'],[/Soleil jusqu’à/g,'Sun until'],[/Ombre jusqu’au coucher/g,'Shade until sunset'],[/Ombre · soleil à/g,'Shade · sun at'],[/ombres à/g,'shade at'],[/ min à pied/g,' min walk'],[/· terrasse à confirmer/g,'· terrace to be confirmed'],[/^Vue aérienne © IGN$/,'Aerial view © IGN'],
+    [/^Glacier(?= ·|$)/,'Ice cream'],[/Restauration rapide/g,'Fast food'],[/Lever (\d+) h (\d\d) · coucher/g,'Sunrise $1:$2 · sunset'],[/^(\d+) h$/,'$1:00'],[/(\d+) h (\d\d)/g,'$1:$2'],[/(\d),(\d) km/g,'$1.$2 km'],[/^Agrandir la vue aérienne de /,'Enlarge aerial view of ']];
   const tr=(s,node)=>{const m=/^(\s*)([\s\S]*?)(\s*)$/.exec(s),core=m[2].replace(/\u00a0/g,' ');if(!core)return s;let r=EX[core];
     if(node&&node.parentElement&&node.parentElement.closest&&node.parentElement.closest('.pick')){if(core==='Boire')r='Drink';else if(core==='Manger')r='Eat';}
     if(r==null){r=core;for(const [re,t] of FR)r=r.replace(re,t);}return m[1]+r+m[3];};
